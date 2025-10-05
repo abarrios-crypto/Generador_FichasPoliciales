@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Fichas de Sospechosos</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Fuente Inter para un look moderno */
+        body { font-family: 'Inter', sans-serif; background-color: #1a1a1a; color: #e5e7eb; }
+        
+        /* Estilo para el contenedor de la foto tipo polaroid */
+        .polaroid-frame {
+            background-color: #f7f7f7; /* Fondo blanco para el "papel" */
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); /* Sombra más sutil */
+            /* El tamaño fijo (250px) se define directamente en el HTML para ser grande */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .polaroid-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            aspect-ratio: 1/1; /* Hacer la imagen cuadrada */
+        }
+
+        /* Estilo para el contenedor del expediente (más parecido a una sección de documento) */
+        .dossier-card {
+            border: 2px solid #ef4444; /* Borde rojo de alerta */
+            background-color: #374151; /* Fondo gris oscuro */
+            /* Clases para modo oscuro (pantalla) */
+            --text-color: #e5e7eb;
+            --secondary-text-color: #9ca3af;
+            --border-color: #4b5563;
+        }
+        /* Estilo para el texto de alerta */
+        .alert-text {
+            color: #ef4444; /* Rojo vibrante */
+        }
+
+        /* Ocultar el input de archivo por defecto */
+        #imagen-input {
+            display: none;
+        }
+        /* Nuevo estilo para la chincheta (pushpin) */
+        .pushpin {
+            position: absolute;
+            top: -15px; /* Mover arriba del borde */
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2rem;
+            line-height: 1;
+        }
+    </style>
+    <!-- Carga de librerías para PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold alert-text tracking-wider">ARCHIVO DE SOSPECHOSOS</h1>
+            <p class="text-lg text-gray-400 mt-2">Generador de Fichas de Identificación Policial (Mugshots)</p>
+        </header>
+
+        <!-- Panel de Ingreso de Datos -->
+        <div id="input-panel" class="bg-gray-800 p-6 rounded-xl shadow-2xl mb-8">
+            <h2 class="text-2xl font-bold mb-4 text-white">1. Registrar Nuevo Sospechoso</h2>
+            <form id="suspect-form" class="space-y-4">
+                
+                <!-- Nombre -->
+                <div>
+                    <label for="nombre-input" class="block text-sm font-medium text-gray-300">Nombre Completo / Alias</label>
+                    <input type="text" id="nombre-input" required placeholder="Ej: John 'El Fantasma' Doe"
+                           class="mt-1 block w-full rounded-lg border-gray-600 bg-gray-700 text-white p-3 focus:ring-red-500 focus:border-red-500">
+                </div>
+
+                <!-- Características -->
+                <div>
+                    <label for="caracteristicas-input" class="block text-sm font-medium text-gray-300">Características / Motivo de Investigación</label>
+                    <textarea id="caracteristicas-input" required rows="3" placeholder="Ej: Alto, 1.85m, cicatriz en la ceja izquierda. Visto por última vez en la calle 5."
+                              class="mt-1 block w-full rounded-lg border-gray-600 bg-gray-700 text-white p-3 focus:ring-red-500 focus:border-red-500"></textarea>
+                </div>
+
+                <!-- Carga de Imagen -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">Foto de Identificación (Mugshot)</label>
+                    <input type="file" id="imagen-input" accept="image/*" required>
+                    <label for="imagen-input" class="cursor-pointer inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg shadow-md transition duration-150 ease-in-out">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 18m-4-2h4m-4 0v4m-8-2v4m0-4H8m4 0h4m-4 0V8"></path></svg>
+                        Seleccionar Imagen
+                    </label>
+                    <span id="file-name" class="ml-3 text-gray-400">Ningún archivo seleccionado.</span>
+                </div>
+
+                <!-- Botón de Agregar -->
+                <button type="submit" class="w-full mt-4 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition duration-150 ease-in-out transform hover:scale-[1.01]">
+                    <svg class="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 3h3m-3-3h3m-3 0h-3m3 0V9m0 6H9m6 0h-3m3 0V9m0 6v3m0 0h-3m3 0h3m-3 0v-3"></path></svg>
+                    Añadir Ficha al Expediente
+                </button>
+            </form>
+        </div>
+
+        <!-- Contenedor de Fichas (Expediente) -->
+        <h2 class="text-3xl font-bold mb-4 text-white border-b-2 border-red-500 pb-2">2. Expediente en Proceso (<span id="suspect-count">0</span> Fichas)</h2>
+        
+        <div id="cards-container" class="flex flex-col space-y-8 mb-8">
+            <!-- Las fichas se insertarán aquí -->
+        </div>
+
+        <!-- Botón para Generar PDF -->
+        <div class="text-center mt-12 mb-8">
+            <button id="generate-pdf-btn" disabled
+                    class="bg-red-700 text-white font-extrabold py-4 px-8 rounded-full shadow-2xl transition duration-300 ease-in-out transform hover:scale-[1.03] disabled:opacity-50 disabled:cursor-not-allowed">
+                <svg class="w-6 h-6 inline-block mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                GENERAR Y DESCARGAR PDF (Expediente Completo)
+            </button>
+        </div>
+        
+        <!-- Contenedor de Mensajes (Modal simple) -->
+        <div id="message-box" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center hidden">
+            <div class="bg-gray-900 p-6 rounded-lg shadow-2xl text-white text-center">
+                <p id="message-text" class="text-xl font-semibold mb-4"></p>
+                <button onclick="document.getElementById('message-box').classList.add('hidden')" 
+                        class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg">Cerrar</button>
+            </div>
+        </div>
+
+        <!-- Indicador de Carga del PDF -->
+        <div id="loading-indicator" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 hidden">
+            <div class="flex flex-col items-center p-6 bg-gray-900 rounded-lg shadow-2xl">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-4 border-red-500"></div>
+                <p class="mt-4 text-lg text-white font-semibold">Generando PDF, por favor espera...</p>
+            </div>
+        </div>
+        
+    </div>
+
+    <!-- Footer de la aplicación (AHORA MÁS VISIBLE) -->
+    <footer class="bg-gray-900 text-gray-300 text-sm p-6 text-center border-t border-red-500 font-semibold">
+        © 2025 | Adriana A. Barrios Rodríguez | Fisiopatología
+    </footer>
+
+    <script>
+        // Importación de jsPDF (ya cargada vía CDN)
+        const { jsPDF } = window.jspdf;
+        
+        // --- Variables Globales ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        // Simulación de base de datos para almacenar temporalmente los sospechosos
+        let suspects = []; 
+        
+        // --- Referencias de Elementos del DOM ---
+        const form = document.getElementById('suspect-form');
+        const nombreInput = document.getElementById('nombre-input');
+        const caracteristicasInput = document.getElementById('caracteristicas-input');
+        const imagenInput = document.getElementById('imagen-input');
+        const cardsContainer = document.getElementById('cards-container');
+        const generatePdfBtn = document.getElementById('generate-pdf-btn');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const fileNameSpan = document.getElementById('file-name');
+        const suspectCountSpan = document.getElementById('suspect-count');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+
+        // Función para mostrar mensajes personalizados (reemplazo de alert)
+        function showMessage(text) {
+            messageText.textContent = text;
+            messageBox.classList.remove('hidden');
+        }
+
+        // Evento para mostrar el nombre del archivo seleccionado
+        imagenInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                fileNameSpan.textContent = e.target.files[0].name;
+            } else {
+                fileNameSpan.textContent = 'Ningún archivo seleccionado.';
+            }
+        });
+
+        // --- MANEJO DE LA FORMA Y AGREGAR SOSPECHOSO ---
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const nombre = nombreInput.value.trim();
+            const caracteristicas = caracteristicasInput.value.trim();
+            const file = imagenInput.files[0];
+
+            if (!file) {
+                showMessage("Debe seleccionar una imagen para la ficha.");
+                return;
+            }
+
+            // Usar FileReader para convertir la imagen a Data URL
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const imageUrl = event.target.result;
+
+                // Crear el objeto del nuevo sospechoso
+                const newSuspect = {
+                    id: crypto.randomUUID(), // ID único para el borrado
+                    nombre: nombre,
+                    caracteristicas: caracteristicas,
+                    imageUrl: imageUrl
+                };
+
+                suspects.push(newSuspect);
+                renderSuspectCards();
+
+                // Limpiar la forma
+                form.reset();
+                fileNameSpan.textContent = 'Ningún archivo seleccionado.';
+                nombreInput.focus();
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // --- RENDERIZADO DE LAS FICHAS EN PANTALLA (FORMATO VERTICAL) ---
+        function renderSuspectCards() {
+            cardsContainer.innerHTML = '';
+            suspectCountSpan.textContent = suspects.length;
+            
+            if (suspects.length > 0) {
+                generatePdfBtn.disabled = false;
+            } else {
+                generatePdfBtn.disabled = true;
+                cardsContainer.innerHTML = '<p class="text-gray-400 col-span-full mt-4 text-center">Aún no hay fichas en el expediente. ¡Añade el primer sospechoso!</p>';
+                return;
+            }
+
+            suspects.forEach(suspect => {
+                const card = document.createElement('div');
+                // Ajuste de clases para hacerlo parecer una sección de documento
+                card.classList.add('dossier-card', 'p-6', 'rounded-xl', 'space-y-4', 'relative', 'flex', 'flex-col', 'text-sm');
+                card.id = `suspect-${suspect.id}`;
+
+                // El contenido usa variables CSS personalizadas para el color, permitiendo cambiarlas para el PDF.
+                // Layout Vertical: Foto Arriba, Datos Abajo, todo centrado
+                card.innerHTML = `
+                    <div class="pushpin" aria-hidden="true">📌</div> <!-- Chincheta roja -->
+
+                    <div class="absolute top-2 right-2 p-1 z-10">
+                        <button onclick="removeSuspect('${suspect.id}')" title="Eliminar Ficha" 
+                                class="text-white bg-red-500 hover:bg-red-600 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold transition duration-150">
+                            X
+                        </button>
+                    </div>
+
+                    <!-- 1. PHOTO SECTION (Centered and Larger) -->
+                    <div class="flex justify-center mb-6">
+                        <!-- Usamos un tamaño fijo grande (250px) para asegurar que se imprima grande en el PDF -->
+                        <div class="polaroid-frame" style="width: 250px; height: 250px; padding: 10px 10px 20px 10px;"> 
+                            <img src="${suspect.imageUrl}" alt="Foto de ${suspect.nombre}" 
+                                 class="w-full h-full object-cover rounded-sm border border-gray-400 shadow-inner">
+                            <p class="text-center text-gray-800 text-sm mt-2 font-mono leading-none">ID: ${suspect.id.substring(0, 12).toUpperCase()}</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 2. IDENTIFICATION DATA (Centered) -->
+                    <div class="text-center">
+                        <p style="color: var(--secondary-text-color);" class="text-xs font-bold border-b border-red-500 pb-1 uppercase">ALERTA ROJA - FICHA DE SOSPECHOSO</p>
+                        
+                        <div class="mt-2">
+                            <p style="color: var(--text-color);" class="font-extrabold text-2xl leading-tight uppercase">NOMBRE:</p>
+                            <p class="text-4xl font-extrabold alert-text leading-none">${suspect.nombre}</p>
+                            <p style="color: var(--secondary-text-color);" class="text-sm mt-1">FECHA DE REGISTRO: ${new Date().toLocaleDateString('es-ES')}</p>
+                        </div>
+                    </div>
+
+                    <!-- 3. CARACTERÍSTICAS (Full Width) -->
+                    <div style="border-top: 1px solid var(--border-color);" class="pt-4 mt-4">
+                        <p style="color: var(--secondary-text-color);" class="text-sm font-semibold mb-2 uppercase text-center">CARACTERÍSTICAS / PERFIL DE RIESGO:</p>
+                        <p style="color: var(--text-color);" class="text-base whitespace-pre-wrap">${suspect.caracteristicas}</p>
+                    </div>
+
+                    <!-- 4. FOOTER INDIVIDUAL DE LA FICHA (NUEVO) -->
+                    <p style="color: var(--secondary-text-color); border-top: 1px dashed var(--border-color);" class="pt-2 mt-4 text-[10px] text-center font-mono leading-none">
+                        © 2025 | Adriana A. Barrios Rodríguez | Fisiopatología
+                    </p>
+                `;
+
+                cardsContainer.appendChild(card);
+            });
+        }
+
+        // --- FUNCIÓN PARA ELIMINAR SOSPECHOSO ---
+        function removeSuspect(id) {
+            // Filtrar el array para eliminar el sospechoso con el ID dado
+            suspects = suspects.filter(s => s.id !== id);
+            renderSuspectCards(); // Volver a renderizar la lista
+            showMessage("Ficha eliminada del expediente.");
+        }
+
+        // --- FUNCIÓN PARA APLICAR ESTILOS DEL PDF (fondo blanco, texto negro) ---
+        function applyPdfStyles(card) {
+            card.style.backgroundColor = '#ffffff'; // Fondo blanco
+            card.style.borderColor = '#000000'; // Borde negro
+            card.style.boxShadow = 'none'; // Sin sombra
+            // Variables CSS para modo claro
+            card.style.setProperty('--text-color', '#000000');
+            card.style.setProperty('--secondary-text-color', '#374151'); // Gris oscuro para texto secundario
+            card.style.setProperty('--border-color', '#9ca3af'); // Borde gris claro
+        }
+
+        // --- FUNCIÓN PARA RESTAURAR ESTILOS ORIGINALES (fondo oscuro, texto gris) ---
+        function restoreOriginalStyles(card) {
+            // Estilos originales
+            card.style.backgroundColor = '#374151'; 
+            card.style.borderColor = '#ef4444'; 
+            card.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)'; // Sombra Tailwind md
+            // Variables CSS para modo oscuro
+            card.style.setProperty('--text-color', '#e5e7eb');
+            card.style.setProperty('--secondary-text-color', '#9ca3af');
+            card.style.setProperty('--border-color', '#4b5563');
+        }
+
+
+        // --- GENERACIÓN DEL PDF (usando html2canvas y jsPDF) ---
+        generatePdfBtn.addEventListener('click', async () => {
+            if (suspects.length === 0) {
+                showMessage("No hay fichas para generar el PDF.");
+                return;
+            }
+
+            loadingIndicator.classList.remove('hidden');
+            
+            try {
+                // 1. Inicializar jsPDF (A4 en modo retrato)
+                const doc = new jsPDF('p', 'mm', 'a4'); 
+                const pageWidth = 210; // Ancho A4 en mm
+                const pageHeight = 297; // Alto A4 en mm
+                const margin = 10; // Margen uniforme en mm
+
+                // Ancho de impresión de la ficha (a ancho completo de la página)
+                const cardPrintWidth = pageWidth - 2 * margin; // 190mm
+                const gap = 5; // Espacio entre fichas (apiladas verticalmente)
+                let currentPage = 0;
+
+                // Obtener todas las fichas del DOM
+                const cards = Array.from(document.querySelectorAll('.dossier-card'));
+                
+                // 2. Procesar las fichas en grupos de dos (para apilarlas)
+                for (let i = 0; i < cards.length; i += 2) {
+                    const card1 = cards[i];
+                    const card2 = cards[i + 1]; // Podría ser undefined
+
+                    // Añadir página si no es la primera
+                    if (currentPage > 0) {
+                        doc.addPage();
+                    }
+                    currentPage++;
+                    
+                    // --- CAPTURA FICHA 1 (Mitad Superior) ---
+                    applyPdfStyles(card1);
+                    card1.querySelector('button').style.display = 'none'; 
+
+                    const canvas1 = await html2canvas(card1, { 
+                        scale: 2, 
+                        useCORS: true, 
+                        logging: false,
+                        backgroundColor: '#ffffff'
+                    });
+                    
+                    restoreOriginalStyles(card1);
+                    card1.querySelector('button').style.display = 'flex'; 
+
+                    const imgData1 = canvas1.toDataURL('image/png');
+                    
+                    // Altura proporcional calculada en base al ancho completo (190mm)
+                    const imgHeight1 = (canvas1.height * cardPrintWidth) / canvas1.width;
+
+                    // Posición Y de la primera ficha (arriba)
+                    const yPos1 = margin; 
+
+                    // Añadir Ficha 1 al PDF
+                    doc.addImage(imgData1, 'PNG', margin, yPos1, cardPrintWidth, imgHeight1);
+                    
+                    
+                    // --- CAPTURA FICHA 2 (Mitad Inferior) ---
+                    if (card2) {
+                        applyPdfStyles(card2);
+                        card2.querySelector('button').style.display = 'none'; 
+
+                        const canvas2 = await html2canvas(card2, { 
+                            scale: 2, 
+                            useCORS: true, 
+                            logging: false,
+                            backgroundColor: '#ffffff'
+                        });
+                        
+                        restoreOriginalStyles(card2);
+                        card2.querySelector('button').style.display = 'flex'; 
+                        
+                        const imgData2 = canvas2.toDataURL('image/png');
+                        const imgHeight2 = (canvas2.height * cardPrintWidth) / canvas2.width;
+                        
+                        // Posición Y de la segunda ficha (debajo de la primera + gap)
+                        const yPos2 = margin + imgHeight1 + gap;
+                        
+                        doc.addImage(imgData2, 'PNG', margin, yPos2, cardPrintWidth, imgHeight2);
+                    }
+                    
+                    // Footer de la página del PDF
+                    doc.setFontSize(8);
+                    doc.setTextColor(150, 150, 150);
+                    
+                    // Footer personalizado (Izquierda)
+                    const customFooterText = "© 2025 | Adriana A. Barrios Rodríguez | Fisiopatología";
+                    doc.text(customFooterText, margin, pageHeight - margin, { align: 'left' });
+
+                    // Footer existente (Derecha)
+                    doc.text(`Expediente ID: ${appId} | Página ${currentPage}`, pageWidth - margin, pageHeight - margin, { align: 'right' });
+                }
+
+                // 3. Descargar el PDF
+                const dateString = new Date().toISOString().slice(0, 10);
+                doc.save(`Expediente_Policial_${dateString}_${cards.length}fichas.pdf`);
+
+                showMessage("✅ ¡PDF del expediente generado y descargado con éxito!");
+
+            } catch (error) {
+                console.error("Error al generar el PDF:", error);
+                showMessage("❌ Hubo un error al generar el PDF. Revisa la consola para detalles.");
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                // Asegurar que todas las tarjetas vuelvan a su estilo original en caso de error o éxito
+                Array.from(document.querySelectorAll('.dossier-card')).forEach(restoreOriginalStyles);
+            }
+        });
+
+        // Inicializar el renderizado al cargar
+        document.addEventListener('DOMContentLoaded', renderSuspectCards);
+        
+    </script>
+
+</body>
+</html>
